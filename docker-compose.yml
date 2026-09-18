@@ -1,0 +1,213 @@
+# ============================================================
+# SPLITOS DOCKER COMPOSE
+# Frontend + Backend + MySQL
+# ============================================================
+
+services:
+
+
+  # ==========================================================
+  # MYSQL DATABASE
+  # ==========================================================
+
+  mysql:
+
+    # Official MySQL image.
+    image: mysql:8.0
+
+    # Container name.
+    container_name: splitos-mysql
+
+    # Restart automatically unless manually stopped.
+    restart: unless-stopped
+
+    # --------------------------------------------------------
+    # MYSQL CONFIGURATION
+    # --------------------------------------------------------
+
+    environment:
+
+      # Root password for MySQL.
+      MYSQL_ROOT_PASSWORD: rootpassword
+
+      # Database that MySQL creates automatically.
+      MYSQL_DATABASE: splitos
+
+      # Application database user.
+      MYSQL_USER: splitos_user
+
+      # Application database password.
+      MYSQL_PASSWORD: SplitosPass!23
+
+
+    # --------------------------------------------------------
+    # PERSISTENT DATABASE STORAGE
+    # --------------------------------------------------------
+
+    volumes:
+
+      # Store MySQL data in a Docker named volume.
+      - mysql_data:/var/lib/mysql
+
+
+    # --------------------------------------------------------
+    # MYSQL HEALTHCHECK
+    # --------------------------------------------------------
+
+    healthcheck:
+
+      # Check whether MySQL is accepting connections.
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-prootpassword"]
+
+      # Check every 10 seconds.
+      interval: 10s
+
+      # Allow 5 seconds for the check.
+      timeout: 5s
+
+      # Try 5 times before declaring unhealthy.
+      retries: 5
+
+      # Give MySQL time to initialize.
+      start_period: 20s
+
+
+    # Connect MySQL to application network.
+    networks:
+      - splitos-network
+
+
+
+  # ==========================================================
+  # FASTAPI BACKEND
+  # ==========================================================
+
+  backend:
+
+    # Build using backend/Dockerfile.
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+
+    # Container name.
+    container_name: splitos-backend
+
+    # Restart automatically.
+    restart: unless-stopped
+
+
+    # --------------------------------------------------------
+    # BACKEND ENVIRONMENT
+    # --------------------------------------------------------
+
+    environment:
+
+      # Database username.
+      MYSQL_USER: splitos_user
+
+      # Database password.
+      MYSQL_PASSWORD: SplitosPass!23
+
+      # Database name.
+      MYSQL_DB: splitos
+
+      # IMPORTANT:
+      # "mysql" is the Compose service name.
+      MYSQL_HOST: mysql
+
+      # MySQL container port.
+      MYSQL_PORT: 3306
+
+
+    # --------------------------------------------------------
+    # WAIT FOR MYSQL
+    # --------------------------------------------------------
+
+    depends_on:
+
+      # Start backend after MySQL becomes healthy.
+      mysql:
+        condition: service_healthy
+
+
+    # --------------------------------------------------------
+    # BACKEND PORT
+    # --------------------------------------------------------
+
+    ports:
+
+      # EC2 host port 8000 → FastAPI container port 8000.
+      #
+      # We can remove this later if Nginx is the only
+      # entry point to the backend.
+      - "8000:8000"
+
+
+    # Connect backend to application network.
+    networks:
+      - splitos-network
+
+
+
+  # ==========================================================
+  # REACT FRONTEND
+  # ==========================================================
+
+  frontend:
+
+    # Build using frontend/Dockerfile.
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+
+    # Container name.
+    container_name: splitos-frontend
+
+    # Restart automatically.
+    restart: unless-stopped
+
+
+    # --------------------------------------------------------
+    # FRONTEND PORT
+    # --------------------------------------------------------
+
+    ports:
+
+      # EC2 host port 8080 → Nginx container port 80.
+      - "8080:80"
+
+
+    # Backend should start before frontend.
+    depends_on:
+      - backend
+
+
+    # Connect frontend to application network.
+    networks:
+      - splitos-network
+
+
+
+# ============================================================
+# MYSQL VOLUME
+# ============================================================
+
+volumes:
+
+  # Persistent storage for MySQL.
+  mysql_data:
+
+
+# ============================================================
+# DOCKER NETWORK
+# ============================================================
+
+networks:
+
+  # Private Docker network shared by our services.
+  splitos-network:
+
+    # Standard Docker bridge network.
+    driver: bridge
+
+    

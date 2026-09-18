@@ -1,0 +1,30 @@
+# Local Python virtual environments.
+myenv/
+venv/
+.venv/
+env/
+
+# Python cache.
+__pycache__/
+*.py[cod]
+
+# Git.
+.git/
+.gitignore
+
+# Environment files.
+#
+# Compose will provide environment variables separately.
+.env
+.env.*
+
+# IDE files.
+.vscode/
+.idea/
+
+# Test/cache files.
+.pytest_cache/
+.coverage
+
+# Logs.
+*.log
